@@ -13,6 +13,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Decode AndroidManifest
+        run: base64 -d app/src/main/AndroidManifest.xml.b64 > app/src/main/AndroidManifest.xml
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
