@@ -353,8 +353,8 @@ private fun ControlCenterSection(
     onToggle: (Boolean) -> Unit
 ) {
     SwitchCard(
-        title = if (isRu) "РџСѓРЅРєС‚ СѓРїСЂР°РІР»РµРЅРёСЏ (Android 17)" else "Control Center (Android 17)",
-        subtitle = if (isRu) "РЎРІР°Р№Рї СЃРІРµСЂС…Сѓ СЃРїСЂР°РІР° РѕС‚РєСЂС‹РІР°РµС‚ РїР°РЅРµР»СЊ РІ СЃС‚РёР»Рµ iOS 16 СЃ С†РІРµС‚Р°РјРё Monet" else "Swipe top-right for iOS 16 layout styled with Monet",
+        title = if (isRu) "РџСѓРЅРєС‚ СѓРїСЂР°РІР»РµРЅРёСЏ (Material You)" else "Control Center (Material You)",
+        subtitle = if (isRu) "РЎРІР°Р№Рї СЃРІРµСЂС…Сѓ СЃРїСЂР°РІР° РѕС‚РєСЂС‹РІР°РµС‚ РјРѕРґСѓР»СЊРЅСѓСЋ РїР°РЅРµР»СЊ РІ СЃС‚РёР»Рµ Android 17" else "Swipe top-right for modular Android 17 quick panel",
         checked = enabled,
         onCheckedChange = onToggle
     )
