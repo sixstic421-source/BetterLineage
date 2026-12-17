@@ -1,4 +1,4 @@
-package com.custom.ios8statusbar;
+package com.betterlineage.features.statusbar;
 
 import android.content.Context;
 import android.graphics.Color;
@@ -13,37 +13,39 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import de.robv.android.xposed.IXposedHookLoadPackage;
+import com.betterlineage.core.Prefs;
+
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
-public class StatusBarHook implements IXposedHookLoadPackage {
+public class StatusBarHook {
 
-    @Override
-    public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
-        if (!lpparam.packageName.equals("com.android.systemui")) return;
+    public static void init(ClassLoader classLoader) {
+        StatusBarHook instance = new StatusBarHook();
+        instance.applyHooks(classLoader);
+    }
 
-        // 1. РћСЃРЅРѕРІРЅРѕР№ СЃС‚Р°С‚СѓСЃ-Р±Р°СЂ (СЂР°Р±РѕС‡РёР№ СЃС‚РѕР» / РїСЂРёР»РѕР¶РµРЅРёСЏ)
-        hookViewInflate(lpparam.classLoader,
-                "com.android.systemui.statusbar.phone.PhoneStatusBarView",
-                this::applyMainStatusBar);
+    private void applyHooks(ClassLoader classLoader) {
+        if (Prefs.INSTANCE.isLegacyStatusBar()) {
+            hookViewInflate(classLoader,
+                    "com.android.systemui.statusbar.phone.PhoneStatusBarView",
+                    this::applyMainStatusBar);
 
-        // 2. Р­РєСЂР°РЅ Р±Р»РѕРєРёСЂРѕРІРєРё (СЃРµС‚СЊ/Wi-Fi СЃР»РµРІР° + Р·Р°РјРѕРє РїРѕ С†РµРЅС‚СЂСѓ СЃС‚Р°С‚СѓСЃ-Р±Р°СЂР°)
-        hookViewInflate(lpparam.classLoader,
-                "com.android.systemui.statusbar.phone.KeyguardStatusBarView",
-                this::applyKeyguardStatusBar);
+            hookViewInflate(classLoader,
+                    "com.android.systemui.statusbar.phone.KeyguardStatusBarView",
+                    this::applyKeyguardStatusBar);
+        }
 
-        // 3. РџРѕР»РЅРѕРµ СЃРєСЂС‹С‚РёРµ РЅРёР¶РЅРµРіРѕ Р·Р°РјРєР° РЅР° СЌРєСЂР°РЅРµ Р±Р»РѕРєРёСЂРѕРІРєРё
-        hookBottomLockIcon(lpparam.classLoader);
+        if (Prefs.INSTANCE.isHideBottomLock()) {
+            hookBottomLockIcon(classLoader);
+        }
 
-        // 4. РќР°РјРµСЂС‚РІРѕ Р±Р»РѕРєРёСЂСѓРµРј СѓРІРµР»РёС‡РµРЅРёРµ С€СЂРёС„С‚Р° Рё РјР°СЃС€С‚Р°Р±Р° (scaleX/scaleY) С‡Р°СЃРѕРІ РІ С€С‚РѕСЂРєРµ
-        hookShadeClockTextSize();
-        hookShadeClockScale();
-
-        // 5. РћС‚РєСЂС‹С‚Р°СЏ Рё РєРѕРјРїР°РєС‚РЅР°СЏ С€С‚РѕСЂРєР°: РґР°С‚Р° СЃР»РµРІР°, С‡Р°СЃС‹ СЃС‚СЂРѕРіРѕ РїРѕ С†РµРЅС‚СЂСѓ РІ СЂСЏРґ СЃ РґР°С‚РѕР№
-        hookShadeHeader(lpparam.classLoader);
+        if (Prefs.INSTANCE.isShadeHeaderLegacy()) {
+            hookShadeClockTextSize();
+            hookShadeClockScale();
+            hookShadeHeader(classLoader);
+        }
     }
 
     private interface ViewAction {
@@ -55,18 +57,18 @@ public class StatusBarHook implements IXposedHookLoadPackage {
             Class<?> clazz = XposedHelpers.findClass(className, classLoader);
             XposedBridge.hookAllMethods(clazz, "onFinishInflate", new XC_MethodHook() {
                 @Override
-                protected void afterHookedMethod(MethodHookParam param) throws Throwable {
+                protected void afterHookedMethod(MethodHookParam param) {
                     try {
                         if (param.thisObject instanceof ViewGroup) {
                             action.run((ViewGroup) param.thisObject);
                         }
                     } catch (Throwable inner) {
-                        XposedBridge.log("iOS8StatusBar [РћС€РёР±РєР° " + className + "]: " + inner);
+                        XposedBridge.log("BetterLineage [Error " + className + "]: " + inner);
                     }
                 }
             });
         } catch (Throwable t) {
-            XposedBridge.log("iOS8StatusBar [РљР»Р°СЃСЃ РЅРµ РЅР°Р№РґРµРЅ " + className + "]: " + t.getMessage());
+            XposedBridge.log("BetterLineage [Class not found " + className + "]: " + t.getMessage());
         }
     }
 
@@ -177,14 +179,14 @@ public class StatusBarHook implements IXposedHookLoadPackage {
                 Class<?> clazz = XposedHelpers.findClass(className, classLoader);
                 XposedBridge.hookAllMethods(clazz, "onViewAttached", new XC_MethodHook() {
                     @Override
-                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
+                    protected void afterHookedMethod(MethodHookParam param) {
                         try {
                             Object viewObj = findFieldRecursive(param.thisObject, "mView");
                             if (viewObj instanceof ViewGroup) {
                                 applyShadeClockCenter((ViewGroup) viewObj);
                             }
                         } catch (Throwable inner) {
-                            XposedBridge.log("iOS8StatusBar [РћС€РёР±РєР° ShadeHeader]: " + inner);
+                            XposedBridge.log("BetterLineage [Error ShadeHeader]: " + inner);
                         }
                     }
                 });
@@ -234,124 +236,140 @@ public class StatusBarHook implements IXposedHookLoadPackage {
         leftBox.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         leftBox.setPadding(dpToPx(context, 10), 0, 0, 0);
         leftBox.addView(statusIcons);
-FrameLayout centerBox = new FrameLayout(context);
-centerBox.addView(clock, new FrameLayout.LayoutParams(
-ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-overlay.addView(leftBox, new FrameLayout.LayoutParams(
-ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
-overlay.addView(centerBox, new FrameLayout.LayoutParams(
-ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
-statusBar.addView(overlay, new ViewGroup.LayoutParams(
-ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-}
-private void applyKeyguardStatusBar(ViewGroup keyguardBar) {
-if ("ios8_kg_done".equals(keyguardBar.getTag())) return;
-keyguardBar.setTag("ios8_kg_done");
-final Context context = keyguardBar.getContext();
-final View statusIcons = findByName(keyguardBar, context, "statusIcons");
-final View carrierText = findByName(keyguardBar, context, "keyguard_carrier_text");
-ImageView topLock = new ImageView(context);
-int lockResId = context.getResources().getIdentifier("ic_lock_lock", "drawable", "android");
-if (lockResId != 0) {
-Drawable d = context.getDrawable(lockResId);
-if (d != null) {
-d = d.mutate();
-d.setTint(Color.WHITE);
-topLock.setImageDrawable(d);
-}
-}
-int iconSize = dpToPx(context, 14);
-FrameLayout centerLockHolder = new FrameLayout(context);
-centerLockHolder.addView(topLock, new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
-keyguardBar.addView(centerLockHolder, new ViewGroup.LayoutParams(
-ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-if (statusIcons == null) return;
-keyguardBar.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-@Override
-public boolean onPreDraw() {
-if (carrierText != null && carrierText.getVisibility() != View.GONE) {
-carrierText.setVisibility(View.GONE);
-}
-int[] loc = new int[2];
-statusIcons.getLocationOnScreen(loc);
-float currentX = loc[0] - statusIcons.getTranslationX();
-float targetX = dpToPx(context, 10);
-if (currentX > 0) {
-statusIcons.setTranslationX(targetX - currentX);
-}
-return true;
-}
-});
-}
-private void applyShadeClockCenter(final ViewGroup header) {
-if ("ios8_qs_done".equals(header.getTag())) return;
-header.setTag("ios8_qs_done");
-final Context context = header.getContext();
-final View clockView = findByName(header, context, "clock");
-final View dateView = findByName(header, context, "date");
-final View carrierGroup = findByName(header, context, "carrier_group");
-final View systemIcons = findByName(header, context, "shade_header_system_icons");
-if (clockView != null) {
-clockView.setTag("ios8_shade_clock");
-clockView.setScaleX(1.0f);
-clockView.setScaleY(1.0f);
-if (clockView instanceof TextView && dateView instanceof TextView) {
-float datePx = ((TextView) dateView).getTextSize();
-if (datePx > 0f) {
-((TextView) clockView).setTextSize(TypedValue.COMPLEX_UNIT_PX, datePx);
-}
-}
-}
-header.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-@Override
-public boolean onPreDraw() {
-int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
-// 1. Р”Р°С‚Р° СЃС‚СЂРѕРіРѕ СЃР»РµРІР° (16dp) РІ РєРѕРјРїР°РєС‚РЅРѕР№ Рё СЂР°СЃРєСЂС‹С‚РѕР№ С€С‚РѕСЂРєРµ
-if (dateView != null && dateView.getWidth() > 0) {
-if (dateView.getVisibility() == View.GONE) {
-dateView.setVisibility(View.VISIBLE);
-}
-int[] dateLoc = new int[2];
-dateView.getLocationOnScreen(dateLoc);
-float rawDateLeftX = dateLoc[0] - dateView.getTranslationX();
-float leftMarginPx = dpToPx(context, 16);
-dateView.setTranslationX(leftMarginPx - rawDateLeftX);
-}
-// 2. Р§Р°СЃС‹ СЃС‚СЂРѕРіРѕ РїРѕ С†РµРЅС‚СЂСѓ РІ СЂСЏРґ СЃ РґР°С‚РѕР№ Рё РїР»Р°РІРЅРѕ РёСЃС‡РµР·Р°СЋС‚/РїРѕСЏРІР»СЏСЋС‚СЃСЏ
-if (clockView != null && clockView.getWidth() > 0) {
-float syncAlpha = header.getAlpha();
-if (systemIcons != null && systemIcons.getAlpha() < syncAlpha) {
-syncAlpha = systemIcons.getAlpha();
-}
-if (dateView != null && dateView.getAlpha() < syncAlpha) {
-syncAlpha = dateView.getAlpha();
-}
-clockView.setAlpha(syncAlpha);
-int[] clockLoc = new int[2];
-clockView.getLocationOnScreen(clockLoc);
-float rawLeftX = clockLoc[0] - clockView.getTranslationX();
-float centerTargetX = (screenWidth - clockView.getWidth()) / 2f;
-clockView.setTranslationX(centerTargetX - rawLeftX);
-View refView = (dateView != null && dateView.getHeight() > 0) ? dateView : carrierGroup;
-if (refView != null && refView.getHeight() > 0) {
-int[] refLoc = new int[2];
-refView.getLocationOnScreen(refLoc);
-float rawTopY = clockLoc[1] - clockView.getTranslationY();
-float targetCenterY = refLoc[1] + (refView.getHeight() - clockView.getHeight()) / 2f;
-clockView.setTranslationY(targetCenterY - rawTopY);
-}
-}
-return true;
-}
-});
-}
-private View findByName(View root, Context context, String name) {
-int id = context.getResources().getIdentifier(name, "id", "com.android.systemui");
-return id != 0 ? root.findViewById(id) : null;
-}
-private void removeFromParent(View view) {
-if (view != null && view.getParent() instanceof ViewGroup) {
-((ViewGroup) view.getParent()).removeView(view);
-}
-}
+
+        FrameLayout centerBox = new FrameLayout(context);
+        centerBox.addView(clock, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        overlay.addView(leftBox, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
+        overlay.addView(centerBox, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+
+        statusBar.addView(overlay, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void applyKeyguardStatusBar(ViewGroup keyguardBar) {
+        if ("ios8_kg_done".equals(keyguardBar.getTag())) return;
+        keyguardBar.setTag("ios8_kg_done");
+
+        final Context context = keyguardBar.getContext();
+        final View statusIcons = findByName(keyguardBar, context, "statusIcons");
+        final View carrierText = findByName(keyguardBar, context, "keyguard_carrier_text");
+
+        ImageView topLock = new ImageView(context);
+        int lockResId = context.getResources().getIdentifier("ic_lock_lock", "drawable", "android");
+        if (lockResId != 0) {
+            Drawable d = context.getDrawable(lockResId);
+            if (d != null) {
+                d = d.mutate();
+                d.setTint(Color.WHITE);
+                topLock.setImageDrawable(d);
+            }
+        }
+
+        int iconSize = dpToPx(context, 14);
+        FrameLayout centerLockHolder = new FrameLayout(context);
+        centerLockHolder.addView(topLock, new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
+        keyguardBar.addView(centerLockHolder, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        if (statusIcons == null) return;
+        keyguardBar.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (carrierText != null && carrierText.getVisibility() != View.GONE) {
+                    carrierText.setVisibility(View.GONE);
+                }
+                int[] loc = new int[2];
+                statusIcons.getLocationOnScreen(loc);
+                float currentX = loc[0] - statusIcons.getTranslationX();
+                float targetX = dpToPx(context, 10);
+                if (currentX > 0) {
+                    statusIcons.setTranslationX(targetX - currentX);
+                }
+                return true;
+            }
+        });
+    }
+
+    private void applyShadeClockCenter(final ViewGroup header) {
+        if ("ios8_qs_done".equals(header.getTag())) return;
+        header.setTag("ios8_qs_done");
+
+        final Context context = header.getContext();
+        final View clockView = findByName(header, context, "clock");
+        final View dateView = findByName(header, context, "date");
+        final View carrierGroup = findByName(header, context, "carrier_group");
+        final View systemIcons = findByName(header, context, "shade_header_system_icons");
+
+        if (clockView != null) {
+            clockView.setTag("ios8_shade_clock");
+            clockView.setScaleX(1.0f);
+            clockView.setScaleY(1.0f);
+            if (clockView instanceof TextView && dateView instanceof TextView) {
+                float datePx = ((TextView) dateView).getTextSize();
+                if (datePx > 0f) {
+                    ((TextView) clockView).setTextSize(TypedValue.COMPLEX_UNIT_PX, datePx);
+                }
+            }
+        }
+
+        header.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
+
+                if (dateView != null && dateView.getWidth() > 0) {
+                    if (dateView.getVisibility() == View.GONE) {
+                        dateView.setVisibility(View.VISIBLE);
+                    }
+                    int[] dateLoc = new int[2];
+                    dateView.getLocationOnScreen(dateLoc);
+                    float rawDateLeftX = dateLoc[0] - dateView.getTranslationX();
+                    float leftMarginPx = dpToPx(context, 16);
+                    dateView.setTranslationX(leftMarginPx - rawDateLeftX);
+                }
+
+                if (clockView != null && clockView.getWidth() > 0) {
+                    float syncAlpha = header.getAlpha();
+                    if (systemIcons != null && systemIcons.getAlpha() < syncAlpha) {
+                        syncAlpha = systemIcons.getAlpha();
+                    }
+                    if (dateView != null && dateView.getAlpha() < syncAlpha) {
+                        syncAlpha = dateView.getAlpha();
+                    }
+                    clockView.setAlpha(syncAlpha);
+
+                    int[] clockLoc = new int[2];
+                    clockView.getLocationOnScreen(clockLoc);
+                    float rawLeftX = clockLoc[0] - clockView.getTranslationX();
+                    float centerTargetX = (screenWidth - clockView.getWidth()) / 2f;
+                    clockView.setTranslationX(centerTargetX - rawLeftX);
+
+                    View refView = (dateView != null && dateView.getHeight() > 0) ? dateView : carrierGroup;
+                    if (refView != null && refView.getHeight() > 0) {
+                        int[] refLoc = new int[2];
+                        refView.getLocationOnScreen(refLoc);
+                        float rawTopY = clockLoc[1] - clockView.getTranslationY();
+                        float targetCenterY = refLoc[1] + (refView.getHeight() - clockView.getHeight()) / 2f;
+                        clockView.setTranslationY(targetCenterY - rawTopY);
+                    }
+                }
+                return true;
+            }
+        });
+    }
+
+    private View findByName(View root, Context context, String name) {
+        int id = context.getResources().getIdentifier(name, "id", "com.android.systemui");
+        return id != 0 ? root.findViewById(id) : null;
+    }
+
+    private void removeFromParent(View view) {
+        if (view != null && view.getParent() instanceof ViewGroup) {
+            ((ViewGroup) view.getParent()).removeView(view);
+        }
+    }
 }
