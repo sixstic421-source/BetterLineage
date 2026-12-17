@@ -16,7 +16,7 @@ object Prefs {
     const val KEY_HIDE_BOTTOM_LOCK = "hide_bottom_lock"
     const val KEY_SHADE_HEADER_LEGACY = "shade_header_legacy"
     const val KEY_CONTROL_CENTER = "control_center_enabled"
-    const val KEY_APP_LANG = "app_lang" // "system", "ru", "en"
+    const val KEY_APP_LANG = "app_lang"
 
     private val xPrefs by lazy {
         XSharedPreferences(PACKAGE_NAME, PREFS_NAME).apply {
